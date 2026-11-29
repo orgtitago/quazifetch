@@ -3,6 +3,7 @@
 
 // Capture command output without going through a shell.
 import std.core;
+import std.ffi;
 import std.linux;
 import std.os;
 import std.time;
@@ -65,6 +66,19 @@ pub fn monotonic_ms() u64 {
 fn spawn_piped(path: str, arg1: str, arg2: str, arg3: str,
                input: i32, output: i32) i32 {
     @cfg(target_os = "linux") {
+        // A `str` carries its length and has no guaranteed NUL (D-030):
+        // execve receives explicit NUL-terminated copies.
+        const path_result = ffi.CString.try_from_str(path);
+        const arg1_result = ffi.CString.try_from_str(arg1);
+        const arg2_result = ffi.CString.try_from_str(arg2);
+        const arg3_result = ffi.CString.try_from_str(arg3);
+        if (path_result.is_err() || arg1_result.is_err() || arg2_result.is_err() || arg3_result.is_err()) {
+            ret -1;
+        }
+        const c_path: ffi.CString = path_result.unwrap();
+        const c_arg1: ffi.CString = arg1_result.unwrap();
+        const c_arg2: ffi.CString = arg2_result.unwrap();
+        const c_arg3: ffi.CString = arg3_result.unwrap();
         const capacity: usize = 262144;
         var environment: *u8! = 0;
         unsafe { environment = core.malloc(capacity + 1); }
@@ -128,19 +142,19 @@ fn spawn_piped(path: str, arg1: str, arg2: str, arg3: str,
         }
         unsafe {
             *((pointers + entries * 8) as **u8!) = 0;
-            *((arguments + 0) as **u8!) = core.str_as_ptr(path);
+            *((arguments + 0) as **u8!) = c_path.as_ptr() as *u8;
         }
         var n: usize = 1;
         if (arg1 != "") {
-            unsafe { *((arguments + n * 8) as **u8!) = core.str_as_ptr(arg1); }
+            unsafe { *((arguments + n * 8) as **u8!) = c_arg1.as_ptr() as *u8; }
             n++;
         }
         if (arg2 != "") {
-            unsafe { *((arguments + n * 8) as **u8!) = core.str_as_ptr(arg2); }
+            unsafe { *((arguments + n * 8) as **u8!) = c_arg2.as_ptr() as *u8; }
             n++;
         }
         if (arg3 != "") {
-            unsafe { *((arguments + n * 8) as **u8!) = core.str_as_ptr(arg3); }
+            unsafe { *((arguments + n * 8) as **u8!) = c_arg3.as_ptr() as *u8; }
             n++;
         }
         unsafe { *((arguments + n * 8) as **u8!) = 0; }

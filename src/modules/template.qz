@@ -55,7 +55,7 @@ fn percentage_color(value: u64) str {
 // Color only the percentage, not the surrounding value.
 fn highlight_percentages(value: str, use_color: bool) String {
     if (!use_color || !value.contains("%")) { ret String.from(value); }
-    const length: usize = core.strlen(value);
+    const length: usize = value.bytes_len();
     var output = String.new();
     var segment: usize = 0;
     var i: usize = 0;

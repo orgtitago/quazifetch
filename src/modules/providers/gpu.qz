@@ -27,7 +27,7 @@ fn pci_card() String {
 }
 
 fn short_pci_id(input: str) String {
-    if (input.starts_with("0x") && core.strlen(input) == 6) {
+    if (input.starts_with("0x") && input.bytes_len() == 6) {
         ret text.byte_slice(input, 2, 6);
     }
     String.from(input)
@@ -35,7 +35,7 @@ fn short_pci_id(input: str) String {
 
 // In pci.ids, vendors start at column zero and devices use one tab.
 fn pci_name_from_db(data: str, vendor_id: str, device_id: str) String {
-    const length: usize = core.strlen(data);
+    const length: usize = data.bytes_len();
     var pos: usize = 0;
     var matched_vendor: bool = false;
     var vendor_name: String = String.new();
@@ -162,7 +162,7 @@ pub fn driver() String {
 
 @cfg(target_os = "netbsd")
 fn netbsd_gpu_from(raw: str) String {
-    const length = core.strlen(raw);
+    const length = raw.bytes_len();
     var start: usize = 0;
     var i: usize = 0;
     for (i <= length) {

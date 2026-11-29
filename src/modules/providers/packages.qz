@@ -62,22 +62,12 @@ fn manifest(path: str) usize {
 }
 
 // Scan by bytes: slicing Quazi strings by rune would rescan the input.
-// Callers keep `at` inside a range they already bounded (`from..until` of
-// `data`, or `0..n` of a pattern). A `str` is NUL-terminated, so the checked
-// `text.byte_at` measures the whole string on every call: over nix-store's
-// output (thousands of lines) that made the first run take ~20 s.
-fn std_byte(data: str, at: usize) u8 {
-    var byte: u8 = 0;
-    unsafe { byte = core.str_byte_at(data, at); }
-    byte
-}
-
 fn range_matches(data: str, from: usize, until: usize, pattern: str) bool {
     const n: usize = pattern.bytes_len();
     if (until - from != n) { ret false; }
     var i: usize = 0;
     for (i < n) {
-        if (std_byte(data, from + i) != std_byte(pattern, i)) { ret false; }
+        if (text.byte_at(data, from + i) != text.byte_at(pattern, i)) { ret false; }
         i++;
     }
     true
@@ -100,7 +90,7 @@ fn nix_qualified_range(data: str, from: usize, until: usize) bool {
     if (!range_starts(data, from, until, "/nix/store/")) { ret false; }
     // /nix/store/<32char-hash>-<name>
     const basename: usize = from + 11;
-    if (until < basename + 34 || std_byte(data, basename + 32) != 45) { ret false; }
+    if (until < basename + 34 || text.byte_at(data, basename + 32) != 45) { ret false; }
     const name: usize = basename + 33;
     if (range_starts(data, name, until, "nixos-system-nixos-") ||
         range_ends(data, name, until, "-doc") ||
@@ -110,9 +100,9 @@ fn nix_qualified_range(data: str, from: usize, until: usize) bool {
         range_ends(data, name, until, "-bin")) { ret false; }
     var i: usize = name;
     for (i + 2 < until) {
-        const a = std_byte(data, i);
-        const b = std_byte(data, i + 1);
-        const c = std_byte(data, i + 2);
+        const a = text.byte_at(data, i);
+        const b = text.byte_at(data, i + 1);
+        const c = text.byte_at(data, i + 2);
         if (a >= 48 && a <= 57 && b == 46 && c >= 48 && c <= 57) { ret true; }
         i++;
     }
@@ -151,7 +141,7 @@ fn nix_closure(path: str, budget_ms: u64, role: str) usize {
     var i: usize = 0;
     const length: usize = output.bytes_len();
     for (i <= length) {
-        if (i == length || std_byte(output.as_str(), i) == 10) {
+        if (i == length || text.byte_at(output.as_str(), i) == 10) {
             if (i > from && nix_qualified_range(output.as_str(), from, i)) { total++; }
             from = i + 1;
         }

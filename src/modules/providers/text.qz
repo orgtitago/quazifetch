@@ -6,19 +6,10 @@ import std.fs;
 import std.os;
 
 // A byte of `value`, or 0 past its end (`core.str_byte_at` is unchecked
-// and therefore unsafe).
+// and therefore unsafe). `bytes_len()` reads the stored length (D-030), so
+// scanning a string byte by byte with this is linear.
 pub fn byte_at(value: str, index: usize) u8 {
     if (index >= value.bytes_len()) { ret 0; }
-    var byte: u8 = 0;
-    unsafe { byte = core.str_byte_at(value, index); }
-    byte
-}
-
-// A byte of `value` at an index the caller has already bounded by the
-// string's length. A `str` is NUL-terminated, so the checked `byte_at`
-// measures the whole string on every call: scanning a file byte by byte
-// with it is quadratic (a 12 KiB /proc/cpuinfo took 70 ms).
-fn raw_byte(value: str, index: usize) u8 {
     var byte: u8 = 0;
     unsafe { byte = core.str_byte_at(value, index); }
     byte
@@ -36,10 +27,10 @@ fn rune_offset(input: str, byte_offset: usize) isize {
     var count: isize = 0;
     var i: usize = 0;
     var until: usize = byte_offset;
-    const length: usize = core.strlen(input);
+    const length: usize = input.bytes_len();
     if (until > length) { until = length; }
     for (i < until) {
-        const b: u8 = raw_byte(input, i);
+        const b: u8 = byte_at(input, i);
         if ((b & 192) != 128) { count++; }
         i++;
     }
@@ -53,9 +44,9 @@ pub fn byte_slice(input: str, from: usize, until: usize) String {
 pub fn basename(path: str) String {
     var from: usize = 0;
     var i: usize = 0;
-    const length: usize = core.strlen(path);
+    const length: usize = path.bytes_len();
     for (i < length) {
-        const c: u8 = raw_byte(path, i);
+        const c: u8 = byte_at(path, i);
         if (c == 47 || c == 92) { from = i + 1; }
         i++;
     }
@@ -64,17 +55,17 @@ pub fn basename(path: str) String {
 
 // Compare prefixes in place to avoid repeatedly slicing large files.
 pub fn field(data: str, prefix: str) String {
-    const length: usize = core.strlen(data);
-    const wanted: usize = core.strlen(prefix);
+    const length: usize = data.bytes_len();
+    const wanted: usize = prefix.bytes_len();
     var start: usize = 0;
     var i: usize = 0;
     for (i <= length) {
-        if (i == length || raw_byte(data, i) == 10) {
+        if (i == length || byte_at(data, i) == 10) {
             if (i - start >= wanted) {
                 var matches: bool = true;
                 var j: usize = 0;
                 for (j < wanted) {
-                    if (raw_byte(data, start + j) != raw_byte(prefix, j)) {
+                    if (byte_at(data, start + j) != byte_at(prefix, j)) {
                         matches = false;
                         break;
                     }
@@ -84,8 +75,8 @@ pub fn field(data: str, prefix: str) String {
                     const raw = byte_slice(data, start + wanted, i);
                     const trimmed = raw.trim();
                     const value: str = trimmed.as_str();
-                    const n: usize = core.strlen(value);
-                    if (n >= 2 && raw_byte(value, 0) == 34 && raw_byte(value, n - 1) == 34) {
+                    const n: usize = value.bytes_len();
+                    if (n >= 2 && byte_at(value, 0) == 34 && byte_at(value, n - 1) == 34) {
                         ret byte_slice(value, 1, n - 1);
                     }
                     ret String.from(value);
@@ -111,22 +102,22 @@ pub fn first_env(primary: str, secondary: str) String {
 }
 
 pub fn count_lines(data: str, prefix: str) usize {
-    const length: usize = core.strlen(data);
-    const wanted: usize = core.strlen(prefix);
+    const length: usize = data.bytes_len();
+    const wanted: usize = prefix.bytes_len();
     var count: usize = 0;
     var start: usize = 0;
     for (start + wanted <= length) {
         var matches: bool = true;
         var j: usize = 0;
         for (j < wanted) {
-            if (raw_byte(data, start + j) != raw_byte(prefix, j)) {
+            if (byte_at(data, start + j) != byte_at(prefix, j)) {
                 matches = false;
                 break;
             }
             j++;
         }
         if (matches) { count++; }
-        for (start < length && raw_byte(data, start) != 10) { start++; }
+        for (start < length && byte_at(data, start) != 10) { start++; }
         if (start == length) { break; }
         start++;
     }
@@ -198,8 +189,8 @@ pub fn utilization(used: u64, total: u64) String {
 }
 
 pub fn count_occurrences(data: str, needle: str) usize {
-    const n: usize = core.strlen(data);
-    const m: usize = core.strlen(needle);
+    const n: usize = data.bytes_len();
+    const m: usize = needle.bytes_len();
     if (m == 0 || n < m) { ret 0; }
     var count: usize = 0;
     var i: usize = 0;
@@ -207,7 +198,7 @@ pub fn count_occurrences(data: str, needle: str) usize {
         var matching: bool = true;
         var j: usize = 0;
         for (j < m) {
-            if (raw_byte(data, i + j) != raw_byte(needle, j)) {
+            if (byte_at(data, i + j) != byte_at(needle, j)) {
                 matching = false;
                 break;
             }
@@ -227,7 +218,7 @@ pub fn first_line(input: str) String {
 
 
 pub fn word(raw: str, wanted: usize) String {
-    const length: usize = core.strlen(raw);
+    const length: usize = raw.bytes_len();
     var start: usize = 0;
     var inside: bool = false;
     var index: usize = 0;
@@ -235,7 +226,7 @@ pub fn word(raw: str, wanted: usize) String {
     for (i <= length) {
         var space: bool = i == length;
         if (i < length) {
-            const c = raw_byte(raw, i);
+            const c = byte_at(raw, i);
             space = c == 32 || c == 9 || c == 10 || c == 13;
         }
         if (space) {
@@ -255,14 +246,14 @@ pub fn word(raw: str, wanted: usize) String {
 
 
 pub fn contains_range(raw: str, start: usize, end: usize, needle: str) bool {
-    const wanted = core.strlen(needle);
+    const wanted = needle.bytes_len();
     if (wanted == 0 || wanted > end - start) { ret false; }
     var i = start;
     for (i + wanted <= end) {
         var matches = true;
         var j: usize = 0;
         for (j < wanted) {
-            if (raw_byte(raw, i + j) != raw_byte(needle, j)) {
+            if (byte_at(raw, i + j) != byte_at(needle, j)) {
                 matches = false;
                 break;
             }

@@ -256,7 +256,7 @@ pub fn value() String {
 
 @cfg(target_os = "netbsd")
 fn netbsd_framebuffer_from(raw: str) String {
-    const length = core.strlen(raw);
+    const length = raw.bytes_len();
     var start: usize = 0;
     var i: usize = 0;
     for (i <= length) {

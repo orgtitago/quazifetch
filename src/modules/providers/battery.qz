@@ -78,7 +78,7 @@ fn battery() String {
 
 @cfg(target_os = "netbsd")
 fn netbsd_battery_from(raw: str) String {
-    const length = core.strlen(raw);
+    const length = raw.bytes_len();
     var i: usize = 0;
     for (i + 10 < length) {
         if (text.contains_range(raw, i, i + 7, "acpibat")) {

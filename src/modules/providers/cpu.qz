@@ -71,7 +71,7 @@ fn cpu() String {
 
 @cfg(target_os = "netbsd")
 fn netbsd_cpu_threads_from(raw: str) String {
-    const length = core.strlen(raw);
+    const length = raw.bytes_len();
     var i: usize = 0;
     var start: usize = 0;
     var count: u64 = 0;

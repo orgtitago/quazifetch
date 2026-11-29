@@ -15,14 +15,14 @@ unsafe fn word64(raw: *u8, offset: usize) u64 {
 
 fn root_fs() String {
     const data: String = text.file("/proc/mounts");
-    const length: usize = core.strlen(data.as_str());
+    const length: usize = data.as_str().bytes_len();
     var from: usize = 0;
     var i: usize = 0;
     for (i <= length) {
         if (i == length || text.byte_at(data.as_str(), i) == 10) {
             const row: String = text.byte_slice(data.as_str(), from, i);
             const text_value: str = row.as_str();
-            const end: usize = core.strlen(text_value);
+            const end: usize = text_value.bytes_len();
             var first: usize = 0;
             for (first < end && text.byte_at(text_value, first) != 32) { first++; }
             var second: usize = first + 1;
