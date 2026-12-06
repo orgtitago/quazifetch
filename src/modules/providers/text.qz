@@ -38,7 +38,7 @@ fn rune_offset(input: str, byte_offset: usize) isize {
 }
 
 pub fn byte_slice(input: str, from: usize, until: usize) String {
-    input[rune_offset(input, from):rune_offset(input, until)]
+    input[rune_offset(input, from):rune_offset(input, until)].to_string()
 }
 
 pub fn basename(path: str) String {
